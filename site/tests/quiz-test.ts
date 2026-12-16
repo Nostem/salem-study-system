@@ -360,7 +360,7 @@ test('advanced EOP and admin procedure filters can start targeted practice', asy
 
 test('feedback mode shows immediate right or wrong result after selecting an answer', async ({ page }) => {
   await authenticateQuizUser(page);
-  await page.goto('quiz/');
+  await page.goto('quiz/?seed=96');
 
   await page.getByLabel('Exam year').selectOption('2018');
   await page.getByLabel('Question count').fill('1');
@@ -371,6 +371,8 @@ test('feedback mode shows immediate right or wrong result after selecting an ans
   await expect(page.getByTestId('feedback-panel')).toBeVisible();
   await expect(page.getByTestId('feedback-panel')).toContainText(/Correct|Incorrect/);
   await expect(page.getByTestId('feedback-panel')).toContainText('Full explanation');
+  await expect(page.getByTestId('feedback-panel')).toContainText('Accepted answer: D');
+  await expect(page.locator('#feedback-panel .quiz-explanation strong')).toHaveText(['✗ A.', '✗ B.', '✗ C.', '✓ D. Correct.']);
   await expect(page.getByTestId('feedback-panel')).toContainText(/Incorrect but plausible|Correct\./);
   await expect(page.getByRole('button', { name: /Review results/i })).toBeVisible();
 });
@@ -641,6 +643,9 @@ test('answer choices are seeded-shuffled but displayed as A-D with explanations 
   await page.getByRole('button', { name: /Review results/i }).click();
   await expect(page.getByTestId('quiz-review')).toBeVisible();
   await expect(page.getByTestId('quiz-review')).toContainText('Selected: A · Accepted: D · Incorrect');
+  const explanation = page.getByTestId('quiz-review').locator('.quiz-explanation');
+  await expect(explanation.locator('strong')).toHaveText(['✗ A.', '✗ B.', '✗ C.', '✓ D. Correct.']);
+  await expect(explanation.locator('strong').last().locator('..')).toContainText('For Part 1, when the 13 RCP');
   await expect(page.getByTestId('quiz-review')).toContainText('Full explanation');
   await expect(page.getByTestId('progress-save-status')).toContainText(/Progress saved/i);
 

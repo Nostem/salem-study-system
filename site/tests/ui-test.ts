@@ -434,22 +434,13 @@ test('mobile: hamburger opens drawer', async ({ browser }) => {
   const drawer = page.locator('#mobile-drawer');
 
   await page.getByText('☰').click();
-  await page.waitForTimeout(300);
-
   await expect(drawer).toBeVisible();
-  const drawerPosition = await drawer.evaluate(el => {
+  await expect(page.locator('#mobile-overlay')).toBeVisible();
+  // Wait for the actual slide, tolerating only fractional-pixel rounding.
+  await expect.poll(() => drawer.evaluate(el => {
     const rect = el.getBoundingClientRect();
-    const styles = getComputedStyle(el);
-    return {
-      left: rect.left,
-      right: rect.right,
-      translate: styles.translate,
-    };
-  });
-
-  expect(drawerPosition.left, 'Drawer should slide fully into the viewport').toBeGreaterThanOrEqual(0);
-  expect(drawerPosition.right, 'Drawer should remain onscreen after opening').toBeGreaterThan(0);
-  expect(drawerPosition.translate, 'Drawer translate should be cleared when open').not.toBe('-100%');
+    return Math.abs(rect.left) < 0.5 && rect.width > 0 && rect.right <= window.innerWidth;
+  }), { message: 'Drawer should open flush left, entirely inside the viewport' }).toBe(true);
 
   await context.close();
 });

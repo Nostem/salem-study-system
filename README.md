@@ -138,7 +138,7 @@ After ordering, the app takes the requested question count. If only 6 eligible q
 
 ### 5. Shuffle answer choices
 
-Each question’s choices are also shuffled from the quiz seed. The UI still displays choices as `A`, `B`, `C`, `D`, but the app preserves the source/original answer label for grading and persistence.
+Each question’s choices are also shuffled from the quiz seed. The UI still displays choices as `A`, `B`, `C`, `D`, but the app preserves the source/original answer label for grading and persistence. Quick Quiz and saved review translate signed explanation headings using the stored order. Four separate explanation blocks follow the displayed choices; combined notes stay together. A source-to-quiz key distinguishes original references in the unchanged prose. Older records without a complete mapping retain original labels.
 
 The submitted payload includes:
 
