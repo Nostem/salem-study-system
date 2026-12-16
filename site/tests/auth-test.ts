@@ -45,8 +45,10 @@ test('login page uses username and password instead of email', async ({ page }) 
   await expect(page.getByLabel('Password')).toBeVisible();
   await expect(page.locator('#loginForm').getByLabel(/email/i)).toHaveCount(0);
   await expect(page.getByRole('link', { name: /Create account/i })).toHaveCount(0);
-  await expect(page.getByText(/do not have an account/i)).toBeVisible();
-  await expect(page.getByText(/contact site administrator/i)).toBeVisible();
+  const access = page.getByRole('main').getByRole('button', { name: 'Contact / Feedback form' });
+  await expect(access.locator('..')).toContainText(/site administrator/i);
+  await access.click();
+  await expect(page.getByRole('dialog', { name: /Contact and feedback/i })).toBeVisible();
 });
 
 test('login preserves a safe next destination after successful username login', async ({ page }) => {

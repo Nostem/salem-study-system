@@ -268,6 +268,7 @@ const topicCount = (topic: { count?: number }) => typeof topic.count === 'number
   <script>
     import { getQuizReviewQueue, submitQuizResults, getActiveSession, EdgeFunctionError } from '../utils/auth-client';
     import { personalizeQuestionOrder } from '../utils/quiz-personalization';
+    import { explanationKey, explanationText, explanationHtml } from '../utils/quiz-explanation';
 
     // The bank ships as a separately-cacheable static asset instead of ~5 MB
     // of JSON inlined into this page's HTML.
@@ -638,8 +639,11 @@ const topicCount = (topic: { count?: number }) => typeof topic.count === 'number
     }
 
     function renderExplanation(question) {
-      const explanation = question.explanationHtml || `<p>${question.explanationText || 'No explanation imported for this question yet.'}</p>`;
-      return `<div class="quiz-explanation"><div class="font-mono text-[11px] uppercase tracking-[0.14em] text-text-muted mb-2">Full explanation</div>${explanation}</div>`;
+      const key = explanationKey(question.choiceOrder);
+      const explanation = question.explanationHtml
+        ? explanationHtml(question.explanationHtml, question.choiceOrder)
+        : `<p>${escapeHtml(explanationText(question.explanationText || 'No explanation imported for this question yet.', question.choiceOrder))}</p>`;
+      return `<div class="quiz-explanation"><div class="font-mono text-[11px] uppercase tracking-[0.14em] text-text-muted mb-2">Full explanation</div>${key ? `<p class="text-sm mb-2">${escapeHtml(key)}</p>` : ''}${explanation}</div>`;
     }
 
     function renderFeedback(question) {

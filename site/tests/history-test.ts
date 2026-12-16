@@ -75,7 +75,7 @@ const historyResponse = {
           acceptedDisplayLabels: ['B'],
           isCorrect: true,
           status: 'correct',
-          explanationText: 'Pressurizer channel failure explanation.',
+          explanationText: '✓ A. Correct. Pressurizer channel failure explanation. ✗ C. Not selected by the key.',
           choiceOrder: { A: 'C', B: 'A', C: 'B', D: 'D' },
         },
         {
@@ -166,6 +166,7 @@ test('history page renders summary cards, quiz attempts, weak topics, and prior 
   await expect(page.getByTestId('history-review')).toContainText('Correct');
   await expect(page.getByTestId('history-review')).toContainText('Study Builder');
   await expect(page.getByTestId('history-review')).toContainText('Pressurizer channel failure explanation.');
+  await expect(page.getByTestId('history-review')).toContainText('✓ B. Correct. Pressurizer channel failure explanation. ✗ A.');
   await expect(page.getByTestId('history-review')).toContainText('2023 Q72');
   await expect(page.getByTestId('history-review')).toContainText('Draft imported questions remain visible in historical review.');
   await expect(page.getByTestId('history-review')).toContainText('draft');
