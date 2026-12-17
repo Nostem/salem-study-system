@@ -2,6 +2,7 @@
 import { defineConfig } from 'astro/config';
 import tailwindcss from '@tailwindcss/vite';
 import sitemap from '@astrojs/sitemap';
+import { splitQuizParts } from './scripts/quiz-parts.mjs';
 import { buildWikilinkMap } from './src/utils/wikilink-map';
 import remarkWikilinks from './src/plugins/remark-wikilinks';
 import remarkStripFirstH1 from './src/plugins/remark-strip-first-h1';
@@ -19,6 +20,7 @@ export default defineConfig({
   site: siteUrl,
   base: basePath || '/',
   integrations: [
+    { name: 'quiz-parts', hooks: { 'astro:build:done': splitQuizParts } },
     sitemap({
       filter: (page) => !page.includes('/create-account-925e867b3f131dd970800516/'),
     }),

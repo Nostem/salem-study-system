@@ -19,7 +19,7 @@ ROOT_FOR_IMPORTS = Path(__file__).resolve().parents[1]
 if str(ROOT_FOR_IMPORTS) not in sys.path:
     sys.path.insert(0, str(ROOT_FOR_IMPORTS))
 
-from scripts.exam_question_import import load_wiki_files, parse_frontmatter, slugify, strip_html
+from scripts.exam_question_import import _extract_explanation, load_wiki_files, parse_frontmatter, slugify, strip_html
 
 
 DEFAULT_BUNDLE = Path("data/quiz-import/supabase-staging-all.json")
@@ -63,25 +63,6 @@ def _wiki_title_index(root: Path, wiki_files: List[Tuple[Path, str]] | None = No
                 titles[key] = title_text
     return titles
 
-
-def _extract_explanation(raw: str) -> tuple[str, str]:
-    marker = "<details>"
-    start = raw.find(marker)
-    if start == -1:
-        return "", ""
-    end = raw.find("</details>", start)
-    if end == -1:
-        return "", ""
-    details = raw[start : end + len("</details>")]
-    div_start = details.find('<div style="margin-top:10px')
-    if div_start == -1:
-        return "", strip_html(details)
-    div_end = details.rfind("</div>")
-    if div_end == -1 or div_end < div_start:
-        explanation_html = details[div_start:].strip()
-    else:
-        explanation_html = details[div_start : div_end + len("</div>")].strip()
-    return explanation_html, strip_html(explanation_html)
 
 
 def _extract_stem_html(raw: str) -> str:

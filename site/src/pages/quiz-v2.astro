@@ -27,7 +27,11 @@ const sessionMeta = questions.map((q) => ({
   quizEligible: q.quizEligible,
   requiresReference: q.requiresReference,
   title: q.title,
-  topics: q.topics,
+  label: questionDisplayLabel(q),
+  topics: q.topics.map(topic => {
+    if (!topic || typeof topic !== 'object' || !('slug' in topic)) return topic;
+    return topic.slug;
+  }),
 }));
 
 const topicGroups = new Map<string, Set<string>>();
@@ -202,36 +206,20 @@ const topicOptions = [...topicGroups.entries()]
             data-testid="qv2-list"
             class="mt-3 max-h-[60vh] lg:max-h-[70vh] overflow-y-auto divide-y divide-border border border-border rounded"
           >
-            {questions.map((q) => (
-              <li
-                class="qv2-item"
-                data-slug={q.slug}
-                data-year={q.examYear}
-                data-search={`${q.title} ${q.slug}`.toLowerCase()}
-              >
+            <template id="qv2-row">
+              <li class="qv2-item">
                 <div class="px-3 py-2 hover:bg-bg focus-within:bg-bg">
                   <label class="flex items-start gap-2">
-                    <input
-                      type="checkbox"
-                      class="mt-1"
-                      data-qv2-pick={q.slug}
-                      data-testid={`qv2-pick-${q.slug}`}
-                    />
+                    <input type="checkbox" class="mt-1" />
                     <span class="min-w-0 flex-1">
-                      <span class="font-mono text-[10px] uppercase tracking-wider text-text-muted block">
-                        {questionDisplayLabel(q)} · {q.status}
-                      </span>
-                      <span class="text-sm text-text-primary leading-snug block">{q.title}</span>
+                      <span data-label class="font-mono text-[10px] uppercase tracking-wider text-text-muted block"></span>
+                      <span data-title class="text-sm text-text-primary leading-snug block"></span>
                     </span>
                   </label>
-                  <button
-                    type="button"
-                    data-qv2-select={q.slug}
-                    class="mt-1 font-mono text-[10px] uppercase tracking-wider text-text-muted underline hover:text-accent-blue"
-                  >Preview</button>
+                  <button type="button" class="mt-1 font-mono text-[10px] uppercase tracking-wider text-text-muted underline hover:text-accent-blue">Preview</button>
                 </div>
               </li>
-            ))}
+            </template>
           </ul>
         </aside>
 
@@ -240,7 +228,9 @@ const topicOptions = [...topicGroups.entries()]
             Select Preview for a question to inspect its stem, choices, source references, and hidden answer.
           </div>
 
+          <div id="question-mount" data-parts={`${base}quiz-parts/__VERSION__/`}></div>
           {questions.map((q) => (
+            <template data-quiz-part={q.slug}>
             <section
               class="qv2-detail hidden"
               data-qv2-detail={q.slug}
@@ -335,6 +325,7 @@ const topicOptions = [...topicGroups.entries()]
                 )}
               </section>
             </section>
+            </template>
           ))}
         </article>
       </section>
@@ -396,6 +387,8 @@ const topicOptions = [...topicGroups.entries()]
 </style>
 
 <script>
+  import { questionMount } from '../utils/quiz-detail';
+  const panel = questionMount('data-qv2-detail');
   import { buildQuizSession, filterQuestions, type QuizSessionFilters } from '../utils/quiz-v2-session';
   import type { StructuredQuestion } from '../types/question-blocks';
 
@@ -409,6 +402,7 @@ const topicOptions = [...topicGroups.entries()]
     quizEligible: boolean;
     requiresReference: boolean;
     title: string;
+    label: string;
     topics: unknown[];
   }
 
@@ -484,15 +478,11 @@ const topicOptions = [...topicGroups.entries()]
     if (slugsRaw) {
       for (const slug of slugsRaw.split(',').map((s) => s.trim()).filter(Boolean)) selectedSlugs.add(slug);
     }
-    document.querySelectorAll<HTMLInputElement>('[data-qv2-pick]').forEach((input) => {
-      const slug = input.getAttribute('data-qv2-pick') ?? '';
-      input.checked = selectedSlugs.has(slug);
-    });
+
   }
 
   function updateBuilder(): void {
-    const meta = readSessionMeta();
-    const questions = meta.map(metaToQuestion);
+    const questions = rows.map(metaToQuestion);
     const filters = parseBuilderFilters();
     const matches = filterQuestions(questions, filters);
     const session = buildQuizSession(questions, filters);
@@ -523,15 +513,13 @@ const topicOptions = [...topicGroups.entries()]
   }
 
   function showQuestion(slug: string | null): void {
-    const details = document.querySelectorAll<HTMLElement>('[data-qv2-detail]');
     const empty = document.getElementById('qv2-empty');
-    let matched = false;
-    details.forEach((el) => {
-      const isMatch = !!slug && el.getAttribute('data-qv2-detail') === slug;
-      el.classList.toggle('hidden', !isMatch);
-      if (isMatch) matched = true;
-    });
-    if (empty) empty.classList.toggle('hidden', matched);
+    const matched = slug && rows.some(row => row.slug === slug);
+    if (matched) {
+      populatePicker();
+      void panel.show(slug, () => {});
+    } else panel.clear();
+    if (empty) empty.classList.toggle('hidden', Boolean(matched));
     document.querySelectorAll<SelectButton>('[data-qv2-select]').forEach((btn) => {
       btn.classList.toggle('is-active', btn.getAttribute('data-qv2-select') === slug);
     });
@@ -559,7 +547,29 @@ const topicOptions = [...topicGroups.entries()]
     if (counter) counter.textContent = String(visible);
   }
 
-  function init(): void {
+  const rows = readSessionMeta();
+  function populatePicker(): void {
+    const list = document.getElementById('qv2-list')!;
+    if (list.querySelector('li')) return;
+    const template = document.getElementById('qv2-row') as HTMLTemplateElement;
+    const fragment = document.createDocumentFragment();
+    for (const row of rows) {
+      const item = template.content.firstElementChild!.cloneNode(true) as HTMLLIElement;
+      item.dataset.slug = row.slug;
+      item.dataset.year = String(row.examYear);
+      item.dataset.search = `${row.title} ${row.slug}`.toLowerCase();
+      item.querySelector('[data-label]')!.textContent = `${row.label} · ${row.status}`;
+      item.querySelector('[data-title]')!.textContent = row.title;
+      const pick = item.querySelector('input')!;
+      pick.dataset.qv2Pick = row.slug;
+      pick.dataset.testid = `qv2-pick-${row.slug}`;
+      pick.checked = selectedSlugs.has(row.slug);
+      const preview = item.querySelector('button')!;
+      preview.dataset.qv2Select = row.slug;
+      preview.setAttribute('aria-label', `Preview ${row.label}`);
+      fragment.append(item);
+    }
+    list.append(fragment);
     document.querySelectorAll<SelectButton>('[data-qv2-select]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const slug = btn.getAttribute('data-qv2-select');
@@ -582,6 +592,12 @@ const topicOptions = [...topicGroups.entries()]
     });
 
     document.getElementById('qv2-search')?.addEventListener('input', applyFilters);
+    applyFilters();
+  }
+
+  function init(): void {
+    const browser = document.getElementById('qv2-browser') as HTMLDetailsElement;
+    browser.addEventListener('toggle', () => { if (browser.open) populatePicker(); });
     document.getElementById('qv2-year')?.addEventListener('change', applyFilters);
     document.getElementById('qv2-builder-topic')?.addEventListener('change', updateBuilder);
     document.getElementById('qv2-builder-year')?.addEventListener('change', updateBuilder);
@@ -589,6 +605,7 @@ const topicOptions = [...topicGroups.entries()]
 
     const params = new URLSearchParams(window.location.search);
     populateBuilderFromUrl(params);
+    if (browser.open) populatePicker();
     updateBuilder();
     const urlSlug = params.get('slug');
     if (urlSlug) showQuestion(urlSlug);

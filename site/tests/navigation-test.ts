@@ -43,6 +43,15 @@ test('article content is scoped for Pagefind while repeated chrome is ignored', 
   await expect(page.locator('#search-modal[data-pagefind-ignore]')).toHaveCount(1);
 });
 
+test('mobile guest practice exposes a named search control', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('quiz-v2/play/?count=1');
+  const trigger = page.locator('#search-trigger');
+  await expect(trigger).toHaveAccessibleName('Search');
+  await trigger.press('Enter');
+  await expect(page.locator('#search-input')).toBeFocused();
+});
+
 test('search modal is an accessible dialog and restores trigger focus', async ({ page }) => {
   await page.goto('systems/reactor-coolant-system');
 

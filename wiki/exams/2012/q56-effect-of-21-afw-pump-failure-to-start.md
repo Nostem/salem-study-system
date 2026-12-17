@@ -1,7 +1,7 @@
 ---
 title: "2012 Q56 — Effect of 21 AFW Pump Failure to Start"
 category: exams
-status: draft
+status: outdated
 aliases:
   - 2012 Q56
   - 2012-Q56
@@ -15,6 +15,7 @@ aliases:
 
 <div style="font-size:13px;color:#9ca3af;margin-bottom:14px;line-height:1.7;">
 <strong>Given:</strong><br>
+Historical exam only (December 3, 2012, RO 56, PDF p. 64; 2-EOP-TRIP-2 Rev 28). Current applicability has not been verified. Consult the current approved procedure.<br><br>
 Given the following conditions:<br><br>
 - Unit 2 has tripped from 100% power from a faulty SSPS relay on the unaffected train during SSPS testing.<br>
 - No Safety Injection has occurred or is required.<br><br>

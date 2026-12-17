@@ -22,7 +22,10 @@ const sessionMeta = questions.map((q) => ({
   quizEligible: q.quizEligible,
   requiresReference: q.requiresReference,
   title: q.title,
-  topics: q.topics,
+  topics: q.topics.map(topic => {
+    if (!topic || typeof topic !== 'object' || !('slug' in topic)) return topic;
+    return topic.slug;
+  }),
 }));
 
 ---
@@ -152,7 +155,9 @@ const sessionMeta = questions.map((q) => ({
         </div>
       </section>
 
+      <div id="question-mount" data-parts={`${base}quiz-parts/__VERSION__/`}></div>
       {questions.map((q) => (
+        <template data-quiz-part={q.slug}>
         <section
           class="qv2p-detail hidden"
           data-qv2p-detail={q.slug}
@@ -255,6 +260,7 @@ const sessionMeta = questions.map((q) => ({
             </section>
           )}
         </section>
+        </template>
       ))}
     </article>
   </main>
@@ -356,6 +362,8 @@ const sessionMeta = questions.map((q) => ({
 </style>
 
 <script>
+  import { questionMount } from '../../utils/quiz-detail';
+  const panel = questionMount('data-qv2p-detail');
   import {
     buildQuizSession,
     type QuizSession,
@@ -491,25 +499,8 @@ const sessionMeta = questions.map((q) => ({
     return parts.join(' · ');
   }
 
-  function detailFor(slug: string): HTMLElement | null {
-    return document.querySelector<HTMLElement>(`[data-qv2p-detail="${slug}"]`);
-  }
-
-  function hideAllDetails(): void {
-    document.querySelectorAll<HTMLElement>('[data-qv2p-detail]').forEach((el) => {
-      el.classList.add('hidden');
-    });
-  }
-
-  function resetChoiceState(detail: HTMLElement): void {
-    detail.querySelectorAll<HTMLButtonElement>('.qv2p-choice').forEach((btn) => {
-      btn.classList.remove('is-selected', 'is-correct', 'is-incorrect', 'is-revealed-correct');
-      btn.removeAttribute('disabled');
-    });
-    detail.querySelectorAll<HTMLElement>('.qv2p-feedback').forEach((el) => {
-      el.classList.add('hidden');
-    });
-  }
+  // A previous answer must remain scoreable after its DOM has been discarded.
+  const correctBySlug = new Map<string, string>();
 
   function applyRevealedState(detail: HTMLElement, chosen: string): void {
     const correctLabel = detail.getAttribute('data-correct-label') ?? '';
@@ -558,7 +549,7 @@ const sessionMeta = questions.map((q) => ({
     const empty = document.getElementById('qv2p-empty');
     const noResults = document.getElementById('qv2p-no-results');
     const results = document.getElementById('qv2p-results');
-    hideAllDetails();
+    panel.clear();
     if (results) results.classList.add('hidden');
     if (empty) empty.classList.add('hidden');
     if (session.questionSlugs.length === 0) {
@@ -568,14 +559,7 @@ const sessionMeta = questions.map((q) => ({
     }
     if (noResults) noResults.classList.add('hidden');
     const slug = session.questionSlugs[currentIndex];
-    const detail = detailFor(slug);
-    if (!detail) return;
-    detail.classList.remove('hidden');
-    resetChoiceState(detail);
     const chosen = selections.get(slug);
-    if (chosen) {
-      applyRevealedState(detail, chosen);
-    }
     setText('qv2p-session-index', String(currentIndex + 1));
     const prev = document.querySelector<HTMLButtonElement>('[data-testid="qv2p-prev"]');
     const next = document.querySelector<HTMLButtonElement>('[data-testid="qv2p-next"]');
@@ -588,8 +572,13 @@ const sessionMeta = questions.map((q) => ({
     }
     if (finish) finish.disabled = selections.size < session.questionSlugs.length;
     updateSubmitButton();
-    questionShownAt = Date.now();
-    if (options.focus) moveFocusToCurrentQuestion(detail);
+    void panel.show(slug, detail => {
+      correctBySlug.set(slug, detail.dataset.correctLabel ?? '');
+      attachChoiceHandlers();
+      if (chosen) applyRevealedState(detail, chosen);
+      questionShownAt = Date.now();
+      if (options.focus) moveFocusToCurrentQuestion(detail);
+    });
   }
 
   function attachChoiceHandlers(): void {
@@ -696,7 +685,7 @@ const sessionMeta = questions.map((q) => ({
 
   function finishSession(): void {
     if (!session || selections.size < session.questionSlugs.length) return;
-    hideAllDetails();
+    panel.clear();
     document.getElementById('qv2p-empty')?.classList.add('hidden');
     document.getElementById('qv2p-no-results')?.classList.add('hidden');
     const results = document.getElementById('qv2p-results');
@@ -716,8 +705,7 @@ const sessionMeta = questions.map((q) => ({
     if (!session) return { correct: 0, answered: 0, total: 0, score: 0 };
     let correct = 0;
     for (const [slug, selected] of selections.entries()) {
-      const detail = detailFor(slug);
-      if (detail && selected === (detail.getAttribute('data-correct-label') ?? '')) correct++;
+      if (selected === correctBySlug.get(slug)) correct++;
     }
     const answered = selections.size;
     return { correct, answered, total: session.questionSlugs.length, score: answered > 0 ? correct / answered : 0 };
@@ -808,7 +796,6 @@ const sessionMeta = questions.map((q) => ({
     currentFilters = filters;
     currentSeed = sessionSeed;
     applySession(buildQuizSession(candidateQuestions, filters, { seed: sessionSeed }), 'Preview mode · log in to save progress');
-    attachChoiceHandlers();
     attachNavHandlers();
     attachBackendSessionHandler();
     attachSubmitHandler();

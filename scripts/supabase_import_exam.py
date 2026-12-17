@@ -134,6 +134,11 @@ def generate_import_sql(bundle: Mapping[str, Any]) -> str:
     sources_json = _dollar_quote(bundle["sources"], "salem_sources")
     topics_json = _dollar_quote(bundle["topics"], "salem_topics")
     questions_json = _dollar_quote(bundle["questions"], "salem_questions")
+    # Archived staging files predate explanations. Do not erase live content
+    # when importing one; redaction must still remove the old explanation.
+    has_explanations = all("explanation_text" in row for row in bundle["questions"])
+    explanation_update = ("excluded.explanation_text" if has_explanations else
+                          "case when excluded.is_redacted then null else questions.explanation_text end")
     choices_json = _dollar_quote(bundle["choices"], "salem_choices")
     references_json = _dollar_quote(bundle["question_references"], "salem_refs")
     question_topics_json = _dollar_quote(bundle["question_topics"], "salem_qtopics")
@@ -172,6 +177,7 @@ select * from jsonb_to_recordset({questions_json}::jsonb) as x(
   title text,
   slug text,
   stem_text text,
+  explanation_text text,
   official_answer_label text,
   accepted_answer_labels jsonb,
   status text,
@@ -240,6 +246,7 @@ insert into public.questions (
   title,
   slug,
   stem_text,
+  explanation_text,
   official_answer_label,
   accepted_answer_labels,
   status,
@@ -265,6 +272,7 @@ select
   q.title,
   q.slug,
   q.stem_text,
+  q.explanation_text,
   q.official_answer_label,
   coalesce(array(select jsonb_array_elements_text(q.accepted_answer_labels)), '{{}}'::text[]),
   q.status,
@@ -287,6 +295,7 @@ on conflict (slug) do update set
   source_id = excluded.source_id,
   title = excluded.title,
   stem_text = excluded.stem_text,
+  explanation_text = {explanation_update},
   official_answer_label = excluded.official_answer_label,
   accepted_answer_labels = excluded.accepted_answer_labels,
   status = excluded.status,
@@ -469,6 +478,7 @@ SYNC_COMPARISON_FIELDS: Dict[str, Tuple[str, ...]] = {
         "track",
         "title",
         "stem_text",
+        "explanation_text",
         "official_answer_label",
         "accepted_answer_labels",
         "status",
@@ -653,6 +663,7 @@ select jsonb_pretty(jsonb_build_object(
       'title', q.title,
       'slug', q.slug,
       'stem_text', q.stem_text,
+      'explanation_text', q.explanation_text,
       'official_answer_label', q.official_answer_label,
       'accepted_answer_labels', to_jsonb(q.accepted_answer_labels),
       'status', q.status,
