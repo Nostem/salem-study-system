@@ -25,7 +25,10 @@ const reviewMeta = questions.map((q) => ({
   status: q.status,
   quizEligible: q.quizEligible,
   requiresReference: q.requiresReference,
-  topics: q.topics,
+  topics: q.topics.map(topic => {
+    if (!topic || typeof topic !== 'object' || !('slug' in topic)) return topic;
+    return { slug: topic.slug, title: 'title' in topic ? topic.title : topic.slug };
+  }),
 }));
 ---
 
@@ -126,7 +129,9 @@ const reviewMeta = questions.map((q) => ({
         Loading review queue…
       </div>
 
+      <div id="question-mount" data-parts={`${base}quiz-parts/__VERSION__/`}></div>
       {questions.map((q) => (
+        <template data-quiz-part={q.slug}>
         <section
           class="qv2r-detail hidden"
           data-qv2r-detail={q.slug}
@@ -222,6 +227,7 @@ const reviewMeta = questions.map((q) => ({
             </div>
           </section>
         </section>
+        </template>
       ))}
     </article>
   </main>
@@ -289,6 +295,8 @@ const reviewMeta = questions.map((q) => ({
 </style>
 
 <script>
+  import { questionMount } from '../../utils/quiz-detail';
+  const panel = questionMount('data-qv2r-detail');
   import {
     buildWholeQuestionReviewQueue,
     updateReviewState,
@@ -381,15 +389,6 @@ const reviewMeta = questions.map((q) => ({
     if (el) el.textContent = text;
   }
 
-  function hideAll(): void {
-    document.querySelectorAll<HTMLElement>('[data-qv2r-detail]').forEach((el) => el.classList.add('hidden'));
-  }
-
-  function resetDetail(detail: HTMLElement): void {
-    detail.querySelectorAll<HTMLElement>('.qv2r-answer').forEach((el) => el.classList.add('hidden'));
-    detail.querySelectorAll<HTMLElement>('[data-correct="true"]').forEach((el) => el.classList.remove('is-revealed-correct'));
-  }
-
   function chooseNextSlug(excludeSlug?: string): string | null {
     if (!queue || queue.items.length === 0) return null;
     return queue.items.find((item) => item.slug !== excludeSlug)?.slug ?? queue.items[0]?.slug ?? null;
@@ -447,7 +446,7 @@ const reviewMeta = questions.map((q) => ({
   }
 
   function showCurrent(questions: StructuredQuestion[] = [], options: { focus?: boolean } = {}): void {
-    hideAll();
+    panel.clear();
     const empty = document.getElementById('qv2r-empty');
     if (!currentSlug) {
       if (empty) {
@@ -466,12 +465,11 @@ const reviewMeta = questions.map((q) => ({
       return;
     }
     if (empty) empty.classList.add('hidden');
-    const detail = document.querySelector<HTMLElement>(`[data-qv2r-detail="${currentSlug}"]`);
-    if (!detail) return;
-    resetDetail(detail);
-    detail.classList.remove('hidden');
     renderSummary(questions);
-    if (options.focus) moveFocusToCurrentQuestion(detail);
+    void panel.show(currentSlug, detail => {
+      attachHandlers(questions);
+      if (options.focus) moveFocusToCurrentQuestion(detail);
+    });
   }
 
   function rebuildQueue(questions: StructuredQuestion[]): void {
@@ -513,6 +511,9 @@ const reviewMeta = questions.map((q) => ({
         showCurrent(questions, { focus: true });
       });
     });
+  }
+
+  function attachReset(questions: StructuredQuestion[]): void {
     document.querySelector<HTMLButtonElement>('[data-testid="qv2r-reset"]')?.addEventListener('click', () => {
       try {
         window.localStorage.removeItem(STORAGE_KEY);
@@ -547,7 +548,7 @@ const reviewMeta = questions.map((q) => ({
     setText('qv2r-mode', modeText);
     rebuildQueue(questions);
     currentSlug = chooseNextSlug();
-    attachHandlers(questions);
+    attachReset(questions);
     showCurrent(questions);
   }
 

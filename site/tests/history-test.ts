@@ -122,6 +122,38 @@ test('history page requires login before showing performance data', async ({ pag
   await expect(page.getByTestId('history-app')).toHaveClass(/hidden/);
 });
 
+test('missing saved labels do not imply that an answer key changed', async ({ page }) => {
+  await authenticateHistoryUser(page);
+  const data = structuredClone(historyResponse);
+  const item = data.sessions[0].questions[0];
+  item.acceptedLabels = [];
+  item.acceptedDisplayLabels = [];
+  item.explanationText = '✓ A. Original rationale.';
+  await page.route('**/functions/v1/quiz-history', route => route.fulfill({ json: data }));
+  await page.goto('history/');
+  await page.getByRole('button', { name: /Review session-pass/i }).click();
+  const review = page.locator('[data-history-review-content]');
+  await expect(review).not.toContainText('The answer key has changed');
+  await expect(review).toContainText('Original rationale');
+});
+
+test('an older snapshot never displays a conflicting current explanation', async ({ page }) => {
+  await authenticateHistoryUser(page);
+  const data = structuredClone(historyResponse);
+  const item = data.sessions[0].questions[0];
+  item.explanationText = '✓ B. Correct. Replacement rationale.';
+  const other = data.sessions[0].questions[1];
+  other.acceptedLabels = ['A', 'B'];
+  other.explanationText = '✓ A. Correct. Incomplete replacement.';
+  await page.route('**/functions/v1/quiz-history', route => route.fulfill({ json: data }));
+  await page.goto('history/');
+  await page.getByRole('button', { name: /Review session-pass/i }).click();
+  const review = page.locator('[data-history-review-content]');
+  await expect(review).toContainText('The answer key has changed');
+  await expect(review).not.toContainText('Replacement rationale');
+  await expect(review).not.toContainText('Incomplete replacement');
+});
+
 test('history page renders summary cards, quiz attempts, weak topics, and prior review detail', async ({ page }) => {
   await authenticateHistoryUser(page);
   const requests: any[] = [];

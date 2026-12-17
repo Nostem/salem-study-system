@@ -238,6 +238,19 @@ const loginHref = `${base}login/?next=${encodeURIComponent(historyPath)}`;
       `).join('');
     }
 
+    function reviewExplanation(question: QuizHistorySession['questions'][number]): string {
+      const text = question.explanationText;
+      if (!text) return '';
+      // Older snapshots may have a saved key but fall back to today's explanation.
+      const keys = new Set(Array.from(text.matchAll(/✓\s*([A-D](?:\s*&\s*[A-D])*)\./g))
+        .flatMap(match => match[1].split(/\s*&\s*/)));
+      if (question.acceptedLabels.length && keys.size && (keys.size !== question.acceptedLabels.length ||
+          question.acceptedLabels.some(label => !keys.has(label)))) {
+        return '<p class="mt-3 text-sm text-text-muted">The answer key has changed. This score reflects the saved key. See the current question for its explanation.</p>';
+      }
+      return `<p class="mt-3 text-sm text-text-muted">${escapeHtml(explanationKey(question.choiceOrder))} ${escapeHtml(explanationText(text, question.choiceOrder))}</p>`;
+    }
+
     function renderReview(session: QuizHistorySession): void {
       if (!reviewEmpty || !reviewContent) return;
       const replayHref = normalizeAppHref(session.replayHref);
@@ -268,7 +281,7 @@ const loginHref = `${base}login/?next=${encodeURIComponent(historyPath)}`;
             </div>
             <div class="mt-2 text-sm text-text-body">Selected: ${escapeHtml(question.selectedLabel ?? '—')}${question.selectedOriginalLabel ? ` · Original: ${escapeHtml(question.selectedOriginalLabel)}` : ''}</div>
             <div class="mt-1 text-xs text-text-muted">Accepted: ${escapeHtml((question.acceptedDisplayLabels?.length ? question.acceptedDisplayLabels : question.acceptedLabels).join(', ') || '—')}${question.acceptedDisplayLabels?.length && question.acceptedLabels.join(', ') !== question.acceptedDisplayLabels.join(', ') ? ` · Original: ${escapeHtml(question.acceptedLabels.join(', '))}` : ''}</div>
-            ${question.explanationText ? `<p class="mt-3 text-sm text-text-muted">${escapeHtml(explanationKey(question.choiceOrder))} ${escapeHtml(explanationText(question.explanationText, question.choiceOrder))}</p>` : ''}
+            ${reviewExplanation(question)}
           </div>
         `).join('')}
       `;

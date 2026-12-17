@@ -247,6 +247,26 @@ def _extract_connections(body: str) -> Dict[str, List[str]]:
     return connections
 
 
+def _extract_explanation(raw: str) -> tuple[str, str]:
+    marker = "<details>"
+    start = raw.find(marker)
+    if start == -1:
+        return "", ""
+    end = raw.find("</details>", start)
+    if end == -1:
+        return "", ""
+    details = raw[start : end + len("</details>")]
+    div_start = details.find('<div style="margin-top:10px')
+    if div_start == -1:
+        return "", strip_html(details)
+    div_end = details.rfind("</div>")
+    if div_end == -1 or div_end < div_start:
+        explanation_html = details[div_start:].strip()
+    else:
+        explanation_html = details[div_start : div_end + len("</div>")].strip()
+    return explanation_html, strip_html(explanation_html)
+
+
 def parse_question_markdown(path: str | Path) -> Dict[str, Any]:
     """Parse one existing wiki exam question article into a DB-ready record."""
     path = Path(path)
@@ -278,6 +298,7 @@ def parse_question_markdown(path: str | Path) -> Dict[str, Any]:
         "official_answer_label": correct_label,
         "accepted_answer_labels": correct_labels,
         "stem_text": _extract_stem(body),
+        "explanation_text": None if is_redacted else _extract_explanation(body)[1] or None,
         "choices": choices,
         "reference_note": _extract_reference_note(body),
         "connections": _extract_connections(body),
@@ -343,6 +364,7 @@ def build_question_record(
         "markdown_answer_label": markdown_answer,
         "accepted_answer_labels": markdown_question.get("accepted_answer_labels") or ([official_answer] if official_answer else []),
         "stem_text": markdown_question.get("stem_text"),
+        "explanation_text": markdown_question.get("explanation_text"),
         "choices": markdown_question.get("choices") or [],
         "reference_note": markdown_question.get("reference_note") or "",
         "connections": markdown_question.get("connections") or {},
@@ -816,6 +838,7 @@ def _question_row(record: Dict[str, Any], question_slug: str | None = None) -> D
         "title": record.get("title"),
         "slug": question_slug or record.get("slug"),
         "stem_text": record.get("stem_text") or "",
+        "explanation_text": record.get("explanation_text") if not record.get("is_redacted") else None,
         "official_answer_label": record.get("official_answer_label"),
         "accepted_answer_labels": record.get("accepted_answer_labels") or [],
         "status": db_status,

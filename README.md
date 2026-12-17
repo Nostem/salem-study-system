@@ -71,6 +71,12 @@ My Progress shows saved quiz attempts and review/history data for the logged-in 
 
 The review queue is the personalized review lane. It reads `user_question_state` and returns due/shaky/learning items. This is separate from a normal filtered Quick Quiz, although Quick Quiz now also uses progress state to personalize within the selected filter pool.
 
+### Question delivery and saved explanations
+
+The compatibility builder, practice and review pages keep compact filter metadata inline. `site/scripts/quiz-parts.mjs` runs at the end of the Astro build and moves the existing rendered question templates to versioned JSON files in `dist/quiz-parts/`. Deploy that directory with the HTML. The builder constructs the list when opened; each page requests only the selected detail. A failed request can be retried without discarding answers. `astro dev` uses local templates; test delivery against a production build with `astro preview`.
+
+The question importer shares the static bank’s explanation extractor. Regenerate staging before syncing so non-redacted `questions.explanation_text` is available to new attempt snapshots. My Progress preserves saved grading and flags conflicting current explanations on older attempts. Treat key changes as manual-review blockers: verify the dated source and both choice flags before publishing, then check for zero drift. Never rewrite saved attempts to match a newer key.
+
 ## How Quick Quiz chooses questions
 
 Question generation follows a **filter first, personalize second, randomize within priority groups** model.
